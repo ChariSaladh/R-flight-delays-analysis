@@ -1,0 +1,16 @@
+dest,flights,avg_arr_delay,name
+RIC,2346,20.111253196930946,Richmond Intl
+CVG,3725,15.364563758389261,Cincinnati Northern Kentucky Intl
+MCI,1885,14.514058355437665,Kansas City Intl
+MKE,2709,14.167220376522701,General Mitchell Intl
+GSO,1492,14.11260053619303,Piedmont Triad
+IAD,5383,13.864202117778191,Washington Dulles Intl
+DAY,1399,12.68048606147248,James M Cox Dayton Intl
+SDF,1104,12.669384057971014,Louisville International Airport
+MDW,4025,12.364223602484472,Chicago Midway Intl
+JAX,2623,11.844834159359513,Jacksonville Intl
+BNA,6084,11.812458908612754,Nashville Intl
+PWM,2288,11.660402097902098,Portland Intl Jetport
+ROC,2358,11.56064461407973,Greater Rochester Intl
+ATL,16837,11.300112846706659,Hartsfield Jackson Atlanta Intl
+STL,4142,11.0784645098986,Lambert St Louis Intl

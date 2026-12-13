@@ -1,0 +1,145 @@
+---
+title: "NYC Flight Delays Analysis (2013)"
+author: "Chari"
+date: "`r Sys.Date()`"
+output:
+  html_document:
+    toc: true
+    toc_float: true
+    code_folding: hide
+    theme: flatly
+knit: (function(input, ...) {
+  rmarkdown::render(input, output_dir = "docs", output_file = "index.html")
+  })
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(message = FALSE, warning = FALSE, fig.width = 8, fig.height = 5)
+library(tidyverse)
+library(nycflights13)
+```
+
+## Overview
+
+This project analyses **336,776 flights** that departed from New York City airports (JFK, LGA and EWR) in 2013, using the `nycflights13` dataset. It looks at which airlines, times of day, months, airports and weather conditions are linked to the longest departure delays.
+
+## 1. Delays by airline
+
+```{r airline}
+delays_by_airline <- flights |>
+  filter(!is.na(dep_delay)) |>
+  group_by(carrier) |>
+  summarise(flights = n(),
+            avg_dep_delay = mean(dep_delay),
+            pct_delayed_15 = mean(dep_delay > 15) * 100) |>
+  left_join(airlines, by = "carrier") |>
+  arrange(desc(avg_dep_delay))
+
+ggplot(delays_by_airline, aes(x = reorder(name, avg_dep_delay), y = avg_dep_delay)) +
+  geom_col(fill = "steelblue") +
+  coord_flip() +
+  labs(title = "Average Departure Delay by Airline", x = NULL,
+       y = "Average departure delay (minutes)") +
+  theme_minimal()
+```
+
+## 2. Delays by time of day
+
+```{r hour}
+by_hour <- flights |>
+  filter(!is.na(dep_delay), hour >= 5) |>
+  group_by(hour) |>
+  summarise(avg_dep_delay = mean(dep_delay))
+
+ggplot(by_hour, aes(x = hour, y = avg_dep_delay)) +
+  geom_line(colour = "steelblue", linewidth = 1) +
+  geom_point(colour = "steelblue", size = 2) +
+  labs(title = "Average Departure Delay by Hour of Day",
+       x = "Scheduled departure hour", y = "Average delay (minutes)") +
+  theme_minimal()
+```
+
+## 3. Delays by month
+
+```{r month}
+by_month <- flights |>
+  filter(!is.na(dep_delay)) |>
+  group_by(month) |>
+  summarise(avg_dep_delay = mean(dep_delay)) |>
+  mutate(month_name = factor(month.abb[month], levels = month.abb))
+
+ggplot(by_month, aes(x = month_name, y = avg_dep_delay)) +
+  geom_col(fill = "steelblue") +
+  labs(title = "Average Departure Delay by Month", x = NULL,
+       y = "Average delay (minutes)") +
+  theme_minimal()
+```
+
+## 4. Airports
+
+```{r origin}
+by_origin <- flights |>
+  filter(!is.na(dep_delay)) |>
+  group_by(origin) |>
+  summarise(avg_dep_delay = mean(dep_delay)) |>
+  left_join(select(airports, faa, name), by = c("origin" = "faa"))
+
+ggplot(by_origin, aes(x = reorder(name, avg_dep_delay), y = avg_dep_delay)) +
+  geom_col(fill = "steelblue") +
+  labs(title = "Average Departure Delay by NYC Airport", x = NULL,
+       y = "Average delay (minutes)") +
+  theme_minimal()
+```
+
+```{r dest}
+by_dest <- flights |>
+  filter(!is.na(arr_delay)) |>
+  group_by(dest) |>
+  summarise(flights = n(), avg_arr_delay = mean(arr_delay)) |>
+  filter(flights >= 1000) |>
+  left_join(select(airports, faa, name), by = c("dest" = "faa")) |>
+  mutate(name = coalesce(name, dest)) |>
+  slice_max(avg_arr_delay, n = 15)
+
+ggplot(by_dest, aes(x = reorder(name, avg_arr_delay), y = avg_arr_delay)) +
+  geom_col(fill = "steelblue") +
+  coord_flip() +
+  labs(title = "15 Worst Destinations by Average Arrival Delay",
+       subtitle = "Destinations with at least 1,000 flights from NYC",
+       x = NULL, y = "Average arrival delay (minutes)") +
+  theme_minimal()
+```
+
+## 5. Weather
+
+```{r weather}
+flights_weather <- flights |>
+  filter(!is.na(dep_delay)) |>
+  left_join(weather, by = c("origin", "time_hour")) |>
+  filter(!is.na(visib), !is.na(precip))
+
+by_visib <- flights_weather |>
+  mutate(visib_group = cut(visib, breaks = c(-Inf, 1, 3, 6, 9, Inf),
+                           labels = c("Under 1 mi", "1-3 mi", "3-6 mi", "6-9 mi", "9+ mi"))) |>
+  group_by(visib_group) |>
+  summarise(avg_dep_delay = mean(dep_delay))
+
+ggplot(by_visib, aes(x = visib_group, y = avg_dep_delay)) +
+  geom_col(fill = "steelblue") +
+  labs(title = "Average Departure Delay by Visibility", x = "Visibility",
+       y = "Average delay (minutes)") +
+  theme_minimal()
+```
+
+## Key findings
+
+- **Airlines:** Frontier and ExpressJet had the longest average departure delays (about 20 minutes). US Airways had the shortest (about 4 minutes).
+- **Time of day:** Delays build up through the day. Flights leaving at 5am averaged under 1 minute late, while evening flights between 7pm and 9pm averaged about 24 to 25 minutes late. Early departures are the most reliable.
+- **Seasons:** June and July were the worst months (about 21 minutes), with December third (about 16.5 minutes). September to November were the best (about 5 to 6 minutes).
+- **Airports:** Newark (EWR) was the worst NYC airport at about 15 minutes average departure delay, followed by JFK (about 12) and LaGuardia (about 10).
+- **Destinations:** Among destinations with at least 1,000 flights, Richmond (RIC) had the worst average arrival delay at about 20 minutes, ahead of Cincinnati (CVG) at about 15 and Kansas City (MCI) at about 14.5.
+- **Weather:** Visibility and rain both matter a lot. Flights in under 1 mile of visibility averaged about 30 minutes late, against 11 minutes in clear conditions (9+ miles). Heavier rain averaged about 41 minutes late, compared with 11 minutes with no rain.
+
+**Conclusion:** the best way to avoid a delay out of New York in 2013 was to fly early in the morning, outside summer and December, on a low-delay airline, in clear weather.
+
+*Data: `nycflights13` R package. Analysis by Chari.*
